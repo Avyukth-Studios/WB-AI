@@ -1,62 +1,43 @@
-# WB-AI
+# WB-AI / ExampleAI
 
-WB-AI is a Python-callable local C++ language-model library, with an optional
-web research helper. Web research is explicit: it searches DuckDuckGo, extracts
-text from a limited number of public result pages, and returns source URLs. If
-you configure an OpenAI-compatible API key, it can synthesize the evidence or
-answer when web results are empty. It does not silently send prompts anywhere;
-when configured, the query and retrieved page text are sent to the provider.
+ExampleAI is implemented in C++ and exposed directly as a Python extension
+module. There is no Python implementation layer: `exampleai` is the compiled
+C++ library with a Python-compatible API.
 
-## Install
+```python
+import exampleai
 
-Build/install the package using the normal CMake-backed Python build (CMake and
-a C++17 compiler are required):
+ai = exampleai.ai
+ai.remember("Call me Avyu")
+print(ai.train(preset="thorough", queries=["capital of France"]))
+print(ai.ask("What is the capital of France?"))
+ai.start()
+```
+
+Import creates `memory.json` and `traineddata.json` in the current directory.
+Set `WB_AI_DATA_DIR` before starting Python to choose another data directory.
+The memory file keeps user preferences; traineddata stores indexed source
+snippets across restarts. Training presets (`easy`, `balanced`, `thorough`,
+`veryhard`, `ultrahard`) control web search volume. They do not fine-tune model
+weights. `urls=[...]` records known source URLs; `queries=[...]` searches the
+web and indexes result snippets. A small English vocabulary seed is included.
+
+Optional OpenAI-compatible answer synthesis:
+
+```bash
+export WB_AI_API_KEY="your-key"
+export WB_AI_API_URL="https://provider.example/v1/chat/completions"
+export WB_AI_MODEL="provider-model"
+```
+
+A configured provider receives the question and retrieved snippets. No API key
+is bundled or promised to be free. Set `use_ai=False` to prevent remote AI use.
+Web search requires network access and can be affected by provider/site changes.
+
+## Build and install
+
+Requires Python 3.9+, CMake, a C++17 compiler, and scikit-build-core:
 
 ```bash
 python -m pip install .
 ```
-
-## Research usage
-
-```python
-from wb_ai import ResearchAssistant
-
-researcher = ResearchAssistant()
-result = researcher.ask("What is the capital of France?")
-print(result["answer"])
-for source in result["sources"]:
-    print(source["title"], source["url"])
-```
-
-Without an AI API key, WB-AI returns extracted web evidence and source URLs. To
-enable AI synthesis or fallback, configure a provider that offers an
-OpenAI-compatible Chat Completions API. Any free tier, model access, and rate
-limits depend on that provider; WB-AI does not bundle or promise a free key.
-
-```bash
-export WB_AI_API_KEY="your-provider-key"
-export WB_AI_API_URL="https://your-provider.example/v1/chat/completions"
-export WB_AI_MODEL="your-provider-model"
-```
-
-Or pass `api_key`, `api_url`, and `model` to `ResearchAssistant`. A key is
-required before any remote AI call. `result["used_ai"]` tells you if one was
-used. Be aware that the configured provider receives the question and retrieved
-page text. Never commit API keys to the repository.
-
-The existing local `ChatBot` can use the same flow when given a researcher:
-
-```python
-from wb_ai import ChatBot, ResearchAssistant
-
-bot = ChatBot("models/model.gguf", researcher=ResearchAssistant())
-result = bot.ask_research("What is the capital of France?")
-print(result["answer"])
-print(result["sources"])
-```
-
-The researcher only fetches standard-port public HTTP/HTTPS pages, rejects
-non-public network addresses, limits response sizes and page count, and does
-not execute page scripts. Search engines and websites may block requests or
-change their markup, so results can be incomplete. Follow site terms and
-applicable privacy requirements.
