@@ -1,3 +1,13 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["scikit-build-core>=0.9"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "exampleai-wb"
+version = "1.1.0"
+description = "C++ AI research and persistent-memory library with a Python FFI"
+requires-python = ">=3.9"
+
+[tool.scikit-build]
+cmake.build-type = "Release"
+wheel.packages = []
