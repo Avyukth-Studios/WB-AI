@@ -1,43 +1,68 @@
-# WB-AI / ExampleAI
+# ExampleAI — C++ core with Python FFI
 
-ExampleAI is implemented in C++ and exposed directly as a Python extension
-module. There is no Python implementation layer: `exampleai` is the compiled
-C++ library with a Python-compatible API.
+`exampleai` is a compiled C++ library exposed directly to Python. It persists
+memory and summarized training data locally, searches public websites,
+extracts readable text, and optionally uses an OpenAI-compatible API fallback.
 
 ```python
 import exampleai
 
-ai = exampleai.ai
-ai.remember("Call me Avyu")
-print(ai.train(preset="thorough", queries=["capital of France"]))
-print(ai.ask("What is the capital of France?"))
-ai.start()
+exampleai.remember("From now on, call me Avyu")
+exampleai.train("ultrahard", queries=["French capital"], include_dictionary=True)
+print(exampleai.ask("What is the capital of France?"))
+exampleai.start()
 ```
 
-Import creates `memory.json` and `traineddata.json` in the current directory.
-Set `WB_AI_DATA_DIR` before starting Python to choose another data directory.
-The memory file keeps user preferences; traineddata stores indexed source
-snippets across restarts. Training presets (`easy`, `balanced`, `thorough`,
-`veryhard`, `ultrahard`) control web search volume. They do not fine-tune model
-weights. `urls=[...]` records known source URLs; `queries=[...]` searches the
-web and indexes result snippets. A small English vocabulary seed is included.
+A second positional preset may be written naturally:
 
-Optional OpenAI-compatible answer synthesis:
+```python
+exampleai.ai.train("veryhard", "ultrahard")
+```
+
+The extra preset is ignored with a warning and the first preset controls work.
+Recommended explicit usage is `exampleai.train(preset="ultrahard", ...)`.
+
+## Persistent files
+
+The library creates these files beside `WB_AI_DATA_DIR`, or beside the current
+working directory:
+
+- `memory.json` — facts and preferences supplied with `remember()`.
+- `traineddata.json` — deduplicated, extractive summaries of every indexed source.
+
+Both files are created on import and updated atomically. `train()` does not
+start from scratch; existing documents are retained and merged.
+
+## Training presets
+
+| Preset | Search queries/results | Index depth |
+|---|---:|---:|
+| easy | 2 / 2 | 2 |
+| balanced | 3 / 4 | 4 |
+| thorough | 6 / 6 | 6 |
+| veryhard | 8 / 8 | 8 |
+| ultrahard | 12 / 10 | 10 |
+
+Presets control retrieval volume, not neural-network epoch counts. The C++ core
+indexes public web pages and, optionally, a basic English vocabulary seed.
+Explicit `urls=[...]` are fetched and indexed directly.
+
+## Optional AI fallback
 
 ```bash
-export WB_AI_API_KEY="your-key"
+export WB_AI_API_KEY="provider-key"
 export WB_AI_API_URL="https://provider.example/v1/chat/completions"
 export WB_AI_MODEL="provider-model"
 ```
 
-A configured provider receives the question and retrieved snippets. No API key
-is bundled or promised to be free. Set `use_ai=False` to prevent remote AI use.
-Web search requires network access and can be affected by provider/site changes.
+Without a key, ExampleAI answers from persistent evidence and returns source
+URLs. With a key, it only sends the question, remembered facts, and retrieved
+snippets to the configured provider. No provider or free key is bundled.
 
-## Build and install
-
-Requires Python 3.9+, CMake, a C++17 compiler, and scikit-build-core:
+## Build
 
 ```bash
 python -m pip install .
 ```
+
+Requires Python 3.9+, CMake, and C++17.
